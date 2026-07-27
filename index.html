@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Affiliate Program Payout & Margin Modeling Tool</title>
+    <!-- Tailwind CSS for modern design -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter Font for executive legibility -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <!-- Chart.js for responsive financial visualization -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+</head>
+<body class="bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 min-h-screen p-6 transition-colors duration-300">
+
+    <div class="max-w-6xl mx-auto bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-2xl overflow-hidden transition-all">
+        
+        <!-- Header -->
+        <div class="bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-700 p-6 text-white">
+            <h1 class="text-2xl font-extrabold tracking-tight">Affiliate Program Payout & Margin Modeling</h1>
+            <p class="text-indigo-100 text-sm mt-1">Calculate net profit margins after commission payouts and model partner referral profitability.</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-zinc-200 dark:divide-zinc-800">
+            
+            <!-- Inputs -->
+            <div class="p-6 lg:col-span-5 flex flex-col gap-6 bg-zinc-50/50 dark:bg-zinc-900/40">
+                <div class="flex flex-col gap-4">
+                    <div>
+                        <label class="text-xs font-bold text-zinc-400 uppercase tracking-wider">Product Retail Price ($)</label>
+                        <input type="number" id="input-price" value="297" class="w-full mt-2 bg-white dark:bg-zinc-800 border border-zinc-700 rounded-lg p-3 font-bold text-lg outline-none focus:ring-2 focus:ring-violet-500">
+                    </div>
+                    
+                    <div>
+                        <label class="text-xs font-bold text-zinc-400 uppercase tracking-wider">Affiliate Commission Split (%)</label>
+                        <input type="range" id="slider-commission" min="10" max="60" value="30" class="w-full mt-3 accent-violet-600">
+                        <div class="flex justify-between text-xs text-zinc-500 mt-1">
+                            <span>10%</span>
+                            <span id="val-commission" class="font-bold text-violet-600">30% Commission</span>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="text-xs font-bold text-zinc-400 uppercase tracking-wider">Prod. Cost (COGS) ($)</label>
+                            <input type="number" id="input-cogs" value="0" class="w-full mt-2 bg-white dark:bg-zinc-800 border border-zinc-700 rounded-lg p-2 font-bold outline-none focus:ring-2 focus:ring-violet-500">
+                        </div>
+                        <div>
+                            <label class="text-xs font-bold text-zinc-400 uppercase tracking-wider">Platform/Stripe Fee (%)</label>
+                            <input type="number" id="input-platform-fee" value="3.0" step="0.1" class="w-full mt-2 bg-white dark:bg-zinc-800 border border-zinc-700 rounded-lg p-2 font-bold outline-none focus:ring-2 focus:ring-violet-500">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Outputs -->
+            <div class="p-6 lg:col-span-7 bg-white dark:bg-zinc-900 flex flex-col gap-6">
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="p-4 bg-zinc-100 dark:bg-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-700">
+                        <span class="text-[10px] font-bold text-zinc-500 uppercase">Affiliate Payout</span>
+                        <div id="stat-payout" class="text-3xl font-extrabold text-violet-600 mt-1">$0</div>
+                    </div>
+                    <div class="p-4 bg-zinc-100 dark:bg-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-700">
+                        <span class="text-[10px] font-bold text-zinc-500 uppercase">Net Profit Margin</span>
+                        <div id="stat-margin" class="text-3xl font-extrabold text-emerald-600 mt-1">0%</div>
+                    </div>
+                </div>
+                <div class="h-48 w-full"><canvas id="roi-chart"></canvas></div>
+                <div id="audit-feedback" class="p-4 rounded-xl border border-zinc-200 bg-zinc-50 text-xs text-zinc-600 dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-300 italic"></div>
+                <button id="btn-copy" class="w-full bg-violet-600 hover:bg-violet-700 text-white font-bold rounded-xl py-3 shadow-lg transition-all">Copy Payout Report</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const inputPrice = document.getElementById("input-price");
+        const sliderCommission = document.getElementById("slider-commission");
+        const inputCogs = document.getElementById("input-cogs");
+        const inputPlatformFee = document.getElementById("input-platform-fee");
+        
+        const statPayout = document.getElementById("stat-payout");
+        const statMargin = document.getElementById("stat-margin");
+        const feedback = document.getElementById("audit-feedback");
+        let chart = null;
+
+        const calculate = () => {
+            const price = parseFloat(inputPrice.value) || 0;
+            const commRate = parseFloat(sliderCommission.value) / 100;
+            const cogs = parseFloat(inputCogs.value) || 0;
+            const platformFee = parseFloat(inputPlatformFee.value) / 100;
+            
+            document.getElementById("val-commission").textContent = `${Math.round(commRate * 100)}% Commission`;
+
+            const affiliatePayout = price * commRate;
+            const platformFeeAmt = price * platformFee;
+            const netProfit = price - affiliatePayout - platformFeeAmt - cogs;
+            const marginPct = price > 0 ? (netProfit / price) * 100 : 0;
+
+            statPayout.textContent = `$${affiliatePayout.toLocaleString(undefined, {maximumFractionDigits:0})}`;
+            statMargin.textContent = `${marginPct.toFixed(1)}%`;
+
+            feedback.innerHTML = marginPct > 20 
+                ? `<strong>Financial Insight:</strong> At a ${Math.round(commRate * 100)}% commission rate, you are maintaining a healthy net margin of <strong>${marginPct.toFixed(1)}%</strong>. This program is sustainable and attractive to high-intent affiliate partners.`
+                : `<strong>Financial Insight:</strong> At your current cost structure, your net margin is low (${marginPct.toFixed(1)}%). Consider optimizing your price point or platform fees before scaling the affiliate program to avoid cannibalizing your profit.`;
+
+            renderChart(affiliatePayout, platformFeeAmt, cogs, Math.max(0, netProfit));
+        };
+
+        const renderChart = (payout, fees, cogs, profit) => {
+            const ctx = document.getElementById("roi-chart").getContext("2d");
+            if (chart) chart.destroy();
+            chart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Affiliate Payout', 'Platform Fees', 'COGS', 'Net Profit'],
+                    datasets: [{ data: [payout, fees, cogs, profit], backgroundColor: ['#8b5cf6', '#f59e0b', '#ef4444', '#10b981'] }]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+        };
+
+        [inputPrice, sliderCommission, inputCogs, inputPlatformFee].forEach(el => el.addEventListener("input", calculate));
+        document.getElementById("btn-copy").addEventListener("click", () => {
+            navigator.clipboard.writeText(`Affiliate Payout Report:\nProduct Price: $${inputPrice.value}\nCommission: ${sliderCommission.value}%\nPayout: ${statPayout.textContent}\nMargin: ${statMargin.textContent}\n\n${feedback.innerText}`);
+            alert("Report copied to clipboard!");
+        });
+        calculate();
+    </script>
+</body>
+</html>
